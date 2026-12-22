@@ -392,18 +392,21 @@ public class SPELVariableExpressionEvaluator
 
         if (exp == null) {
 
-            // SELECT THE ADEQUATE SpEL EXPRESSION PARSER depending on whether SpEL compilation is enabled
-            final SpelExpressionParser spelExpressionParser =
-                    !restricted && PARSER_WITH_COMPILED_SPEL != null && SpringStandardExpressions.isSpringELCompilerEnabled(configuration)?
-                            PARSER_WITH_COMPILED_SPEL : PARSER_WITHOUT_COMPILED_SPEL;
+            // SELECT THE ADEQUATE SpEL EXPRESSION PARSER depending on whether SpEL compilation is enabled, and on
+            // whether compiling this expression is safe (see SPELCompilationSupport)
+            final SpelExpression interpretedExpression =
+                    (SpelExpression) PARSER_WITHOUT_COMPILED_SPEL.parseExpression(spelExpression);
+            final boolean compile =
+                    !restricted && PARSER_WITH_COMPILED_SPEL != null && SpringStandardExpressions.isSpringELCompilerEnabled(configuration)
+                            && SPELCompilationSupport.isSafeToCompile(interpretedExpression.getAST());
 
             final boolean mightNeedExpressionObjects = StandardExpressionUtils.mightNeedExpressionObjects(spelExpression);
 
-            final SpelExpression spelExpressionObject = (SpelExpression) spelExpressionParser.parseExpression(spelExpression);
+            final SpelExpression spelExpressionObject =
+                    (compile? (SpelExpression) PARSER_WITH_COMPILED_SPEL.parseExpression(spelExpression) : interpretedExpression);
 
             exp = new ComputedSpelExpression(
-                    spelExpressionObject, mightNeedExpressionObjects, restricted, allowedClassOverridesKey,
-                    spelExpressionParser == PARSER_WITH_COMPILED_SPEL);
+                    spelExpressionObject, mightNeedExpressionObjects, restricted, allowedClassOverridesKey, compile);
 
             if (cache != null && null != exp) {
                 cache.put(new ExpressionCacheKey(cacheType, spelExpression, allowedClassOverridesKey), exp);
