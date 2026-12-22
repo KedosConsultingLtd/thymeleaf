@@ -17,6 +17,7 @@ This repository is Kedos Consulting's fork of [thymeleaf/thymeleaf](https://gith
 | Static-run coalescing (`StaticRunCoalescingDialect`) | off (opt-in) | [parse-filters.md](parse-filters.md) |
 | Per-class cache of the expression type/member security check (`ExpressionUtils`) | on, same behaviour | [benchmark-results.md](benchmark-results.md) |
 | Cacheable SpEL ACL property accessor; shared standalone accessors (`thymeleaf-spring6`) | on, same behaviour | [security-audit.md](security-audit.md) |
+| SpEL compiler skips arithmetic: with `enableSpringELCompiler` on, expressions using `+` (except string concatenation), `-`, `*`, `/`, `%`, `++` or `--` stay interpreted, because Spring's compiled form silently converts later operands to the number types it saw first (`thymeleaf-spring6`) | on when the compiler is on (the compiler itself is off by default) | [security-audit.md](security-audit.md) |
 | Allocation-light `StandardLinkBuilder` | on, same output | [security-audit.md](security-audit.md) |
 | JMH rendering benchmarks (`benchmarks/thymeleaf-benchmarks`, outside the build reactor) | – | [README](../../benchmarks/thymeleaf-benchmarks/README.md) |
 | Testing library: `-Dthymeleaf.testing.additionalDialects` runs the whole suite with extra dialects | test only | [parse-filters.md](parse-filters.md) |

@@ -1,5 +1,16 @@
 # Security audit of the Kedos performance changes (2026-11-09)
 
+## Update: SpEL compiler and arithmetic (2026-12-22)
+
+- **Finding:** with `enableSpringELCompiler` on, an expression doing arithmetic could print a wrong number. Spring
+  compiles it for the operand types of the evaluation that triggered compilation and converts later operands to those
+  types: `x + 1` compiled for an `Integer` gives `4` for `3.5`. Nothing is thrown, so `MIXED` mode doesn't fall back
+  to interpretation. It reproduces in Spring 7.0.9 without Thymeleaf. The compiler is off by default.
+- **Fix:** `SPELCompilationSupport` keeps any expression containing arithmetic interpreted. String concatenation
+  (`+` with a string literal operand) is still compiled.
+- **New test:** `SPELCompiledArithmeticTest` renders with the compiler on and off, warming up with one number type and
+  then using others.
+
 ## Update for 3.1.7.KEDOS-1 (2026-11-12)
 
 - **GHSA-f79q-9862-cq4c** (reported by Kedos, fixed upstream in 3.1.7): a cached expression could run with the
