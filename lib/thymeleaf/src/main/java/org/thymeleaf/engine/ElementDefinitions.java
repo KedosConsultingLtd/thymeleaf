@@ -659,6 +659,8 @@ public final class ElementDefinitions {
         private final Lock readLock = this.lock.readLock();
         private final Lock writeLock = this.lock.writeLock();
 
+        private final NameLookupCache<ElementDefinition> lookups = new NameLookupCache<>(); // lock-free, in front of all the above
+
 
         ElementDefinitionRepository(final TemplateMode templateMode, final Map<TemplateMode, Set<IElementProcessor>> elementProcessorsByTemplateMode) {
 
@@ -729,6 +731,16 @@ public final class ElementDefinitions {
 
 
         ElementDefinition getElement(final String completeElementName) {
+            return this.lookups.get(completeElementName, this::findElement);
+        }
+
+
+        ElementDefinition getElement(final String prefix, final String elementName) {
+            return this.lookups.get(prefix, elementName, this::findElement);
+        }
+
+
+        private ElementDefinition findElement(final String completeElementName) {
 
             int index;
 
@@ -779,7 +791,7 @@ public final class ElementDefinitions {
         }
 
 
-        ElementDefinition getElement(final String prefix, final String elementName) {
+        private ElementDefinition findElement(final String prefix, final String elementName) {
 
             int index;
 

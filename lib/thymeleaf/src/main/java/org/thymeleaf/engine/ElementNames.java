@@ -518,6 +518,8 @@ public class ElementNames {
         private final Lock readLock = this.lock.readLock();
         private final Lock writeLock = this.lock.writeLock();
 
+        private final NameLookupCache<ElementName> lookups = new NameLookupCache<>(); // lock-free, in front of all the above
+
 
         ElementNamesRepository(final TemplateMode templateMode) {
 
@@ -566,6 +568,16 @@ public class ElementNames {
 
 
         ElementName getElement(final String completeElementName) {
+            return this.lookups.get(completeElementName, this::findElement);
+        }
+
+
+        ElementName getElement(final String prefix, final String elementName) {
+            return this.lookups.get(prefix, elementName, this::findElement);
+        }
+
+
+        private ElementName findElement(final String completeElementName) {
 
             int index;
 
@@ -599,7 +611,7 @@ public class ElementNames {
         }
 
 
-        ElementName getElement(final String prefix, final String elementName) {
+        private ElementName findElement(final String prefix, final String elementName) {
 
             int index;
 

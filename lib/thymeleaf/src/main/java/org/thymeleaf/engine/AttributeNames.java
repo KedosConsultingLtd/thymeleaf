@@ -531,6 +531,8 @@ public class AttributeNames {
         private final Lock readLock = this.lock.readLock();
         private final Lock writeLock = this.lock.writeLock();
 
+        private final NameLookupCache<AttributeName> lookups = new NameLookupCache<>(); // lock-free, in front of all the above
+
 
         AttributeNamesRepository(final TemplateMode templateMode) {
 
@@ -579,6 +581,16 @@ public class AttributeNames {
 
 
         AttributeName getAttribute(final String completeAttributeName) {
+            return this.lookups.get(completeAttributeName, this::findAttribute);
+        }
+
+
+        AttributeName getAttribute(final String prefix, final String attributeName) {
+            return this.lookups.get(prefix, attributeName, this::findAttribute);
+        }
+
+
+        private AttributeName findAttribute(final String completeAttributeName) {
 
             int index;
 
@@ -612,7 +624,7 @@ public class AttributeNames {
         }
 
 
-        AttributeName getAttribute(final String prefix, final String attributeName) {
+        private AttributeName findAttribute(final String prefix, final String attributeName) {
 
             int index;
 
