@@ -1,5 +1,17 @@
 # Security audit of the Kedos performance changes (2026-11-09)
 
+## Update: name lookups and the restricted-access check (2026-12-24)
+
+- **`NameLookupCache`** remembers the name or definition object found for an exact string. Repositories only ever grow
+  and never replace an entry, so a remembered answer cannot go stale. Names can come from data (markup parsed at run
+  time), so each repository's cache keeps at most 4,096 names in all, prefixed or not, in plain ASCII and of up to 128
+  characters. Other names take the old path. Filling it costs speed, never correctness.
+- **Restricted-access check:** whether an expression's text instantiates objects, references types or reads `param`
+  depends only on that text. Restricted evaluations already used their own cached expression, which is only created
+  after the check passes; that expression now also records that it passed, and is checked again if it has not.
+- **New tests:** `NameLookupCacheTest` (limits, and one object per name across spellings and threads) and
+  `SPELExternalAccessCheckOnceTest` (an unrestricted evaluation first never lifts the restriction).
+
 ## Update: SpEL compiler and arithmetic (2026-12-22)
 
 - **Finding:** with `enableSpringELCompiler` on, an expression doing arithmetic could print a wrong number. Spring

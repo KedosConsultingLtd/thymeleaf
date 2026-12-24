@@ -151,7 +151,10 @@ public class SPELVariableExpressionEvaluator
 
         final IEngineConfiguration configuration = context.getConfiguration();
 
-        final String allowedClassOverridesKey = computeAllowedClassOverridesKey(context);
+        final Object currentEvaluationContext =
+                context.getVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME);
+
+        final String allowedClassOverridesKey = computeAllowedClassOverridesKey(currentEvaluationContext);
 
 
         /*
@@ -207,9 +210,7 @@ public class SPELVariableExpressionEvaluator
             /*
              * CREATE/OBTAIN THE SPEL EVALUATION CONTEXT OBJECT
              */
-            EvaluationContext evaluationContext =
-                    (EvaluationContext) context.
-                            getVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME);
+            EvaluationContext evaluationContext = (EvaluationContext) currentEvaluationContext;
 
             if (evaluationContext == null) {
 
@@ -320,7 +321,17 @@ public class SPELVariableExpressionEvaluator
             final IStandardVariableExpression expression, final String spelExpression,
             final StandardExpressionExecutionContext expContext, final String allowedClassOverridesKey) {
 
-        if (expContext.getRestrictExternalAccess()
+        final boolean restrictExternalAccess = expContext.getRestrictExternalAccess();
+        final boolean restricted = expContext.getRestrictVariableAccess();
+
+        final ComputedSpelExpression alreadyComputed = getAlreadyComputed(expression, restricted, allowedClassOverridesKey);
+        if (alreadyComputed != null && (!restrictExternalAccess || alreadyComputed.externalAccessChecked)) {
+            return alreadyComputed;
+        }
+
+        // This only depends on the text of the expression, so it is done once per computed expression, not every time
+        // it is evaluated. It is done before parsing: expressions that fail are never computed.
+        if (restrictExternalAccess
                 && SpringStandardExpressionUtils.containsExternalAccess(spelExpression)
                 && SPELExpressionRestrictions.containsExternalAccessOutsideStringLiterals(
                         PARSER_WITHOUT_COMPILED_SPEL, spelExpression)) {
@@ -332,43 +343,40 @@ public class SPELVariableExpressionEvaluator
         // not use the evaluation context for some operations, so restricted executions use their own
         // (never compiled) SpelExpression objects, and evaluation contexts allowing different class overrides
         // use different SpelExpression objects too.
-        final boolean restricted = expContext.getRestrictVariableAccess();
+        final ComputedSpelExpression computed =
+                (alreadyComputed != null ?
+                        alreadyComputed : getExpression(configuration, spelExpression, restricted, allowedClassOverridesKey));
+
+        if (restrictExternalAccess) {
+            computed.externalAccessChecked = true;
+        }
 
         if (expression instanceof VariableExpression) {
-
-            final VariableExpression vexpression = (VariableExpression) expression;
-
-            Object cachedExpression = vexpression.getCachedExpression();
-            if (cachedExpression instanceof ComputedSpelExpression
-                    && ((ComputedSpelExpression) cachedExpression).isFor(restricted, allowedClassOverridesKey)) {
-                return (ComputedSpelExpression) cachedExpression;
-            }
-            cachedExpression = getExpression(configuration, spelExpression, restricted, allowedClassOverridesKey);
-            if (cachedExpression != null) {
-                vexpression.setCachedExpression(cachedExpression);
-            }
-            return (ComputedSpelExpression) cachedExpression;
-
+            ((VariableExpression) expression).setCachedExpression(computed);
+        } else if (expression instanceof SelectionVariableExpression) {
+            ((SelectionVariableExpression) expression).setCachedExpression(computed);
         }
 
-        if (expression instanceof SelectionVariableExpression) {
+        return computed;
 
-            final SelectionVariableExpression vexpression = (SelectionVariableExpression) expression;
+    }
 
-            Object cachedExpression = vexpression.getCachedExpression();
-            if (cachedExpression instanceof ComputedSpelExpression
-                    && ((ComputedSpelExpression) cachedExpression).isFor(restricted, allowedClassOverridesKey)) {
-                return (ComputedSpelExpression) cachedExpression;
-            }
-            cachedExpression = getExpression(configuration, spelExpression, restricted, allowedClassOverridesKey);
-            if (cachedExpression != null) {
-                vexpression.setCachedExpression(cachedExpression);
-            }
-            return (ComputedSpelExpression) cachedExpression;
 
+    private static ComputedSpelExpression getAlreadyComputed(
+            final IStandardVariableExpression expression, final boolean restricted, final String allowedClassOverridesKey) {
+
+        final Object cachedExpression;
+        if (expression instanceof VariableExpression) {
+            cachedExpression = ((VariableExpression) expression).getCachedExpression();
+        } else if (expression instanceof SelectionVariableExpression) {
+            cachedExpression = ((SelectionVariableExpression) expression).getCachedExpression();
+        } else {
+            return null;
         }
 
-        return getExpression(configuration, spelExpression, restricted, allowedClassOverridesKey);
+        return cachedExpression instanceof ComputedSpelExpression
+                && ((ComputedSpelExpression) cachedExpression).isFor(restricted, allowedClassOverridesKey) ?
+                        (ComputedSpelExpression) cachedExpression : null;
 
     }
 
@@ -420,9 +428,7 @@ public class SPELVariableExpressionEvaluator
 
 
 
-    private static String computeAllowedClassOverridesKey(final IExpressionContext context) {
-        final Object evaluationContext =
-                context.getVariable(ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME);
+    private static String computeAllowedClassOverridesKey(final Object evaluationContext) {
         return (evaluationContext instanceof ThymeleafEvaluationContext ?
                     ((ThymeleafEvaluationContext) evaluationContext).getAllowedClassOverridesKey() : null);
     }
@@ -483,6 +489,9 @@ public class SPELVariableExpressionEvaluator
         final boolean restricted;
         final String allowedClassOverridesKey;
         final boolean compiled;
+
+        // Set once the text of this expression has passed the check for restricted external access
+        volatile boolean externalAccessChecked = false;
 
         ComputedSpelExpression(
                 final SpelExpression expression, final boolean mightNeedExpressionObjects, final boolean restricted,

@@ -563,6 +563,8 @@ public final class AttributeDefinitions {
         private final Lock readLock = this.lock.readLock();
         private final Lock writeLock = this.lock.writeLock();
 
+        private final NameLookupCache<AttributeDefinition> lookups = new NameLookupCache<>(); // lock-free, in front of all the above
+
 
         AttributeDefinitionRepository(final TemplateMode templateMode, final Map<TemplateMode, Set<IElementProcessor>> elementProcessorsByTemplateMode) {
 
@@ -632,6 +634,16 @@ public final class AttributeDefinitions {
 
 
         AttributeDefinition getAttribute(final String completeAttributeName) {
+            return this.lookups.get(completeAttributeName, this::findAttribute);
+        }
+
+
+        AttributeDefinition getAttribute(final String prefix, final String attributeName) {
+            return this.lookups.get(prefix, attributeName, this::findAttribute);
+        }
+
+
+        private AttributeDefinition findAttribute(final String completeAttributeName) {
 
             int index;
 
@@ -682,7 +694,7 @@ public final class AttributeDefinitions {
         }
 
 
-        AttributeDefinition getAttribute(final String prefix, final String attributeName) {
+        private AttributeDefinition findAttribute(final String prefix, final String attributeName) {
 
             int index;
 

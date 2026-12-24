@@ -1,0 +1,40 @@
+name: kedos-tests
+
+# Runs the same suites as kedos-publish, on pull requests. Publishes nothing.
+on:
+  pull_request:
+    branches: [3.1-kedos]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kedos-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and test (core + Spring 6 suites)
+        run: >
+          mvn -B -ntp install -Dgpg.skip
+          -pl lib/thymeleaf,lib/thymeleaf-spring6,lib/testing/thymeleaf-testing,lib/testing/thymeleaf-testing-spring6,tests/thymeleaf-tests-core,tests/thymeleaf-tests-spring6
+          -am
+
+      - name: Test with static-run coalescing forced on
+        run: >
+          mvn -B -ntp test -Dgpg.skip
+          -Dthymeleaf.testing.additionalDialects=org.thymeleaf.parsefilter.StaticRunCoalescingDialect
+          -pl tests/thymeleaf-tests-core,tests/thymeleaf-tests-spring6
